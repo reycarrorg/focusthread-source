@@ -4,18 +4,58 @@ set -euo pipefail
 PROJECT_ROOT="${0:A:h:h}"
 cd "$PROJECT_ROOT"
 
-if rg -n "com\.apple\.security\.network\.(client|server)" Config Sources Packages project.yml; then
+search_patterns() {
+  local pattern="$1"
+  shift
+  if command -v rg >/dev/null 2>&1; then
+    rg -n "$pattern" "$@"
+  else
+    grep -E -r -n "$pattern" "$@"
+  fi
+}
+
+search_patterns_icase() {
+  local pattern="$1"
+  shift
+  if command -v rg >/dev/null 2>&1; then
+    rg -n -i "$pattern" "$@"
+  else
+    grep -E -r -n -i "$pattern" "$@"
+  fi
+}
+
+search_file_regex() {
+  local pattern="$1"
+  local file="$2"
+  if command -v rg >/dev/null 2>&1; then
+    rg "$pattern" "$file"
+  else
+    grep -E "$pattern" "$file"
+  fi
+}
+
+search_file_fixed_quiet() {
+  local pattern="$1"
+  local file="$2"
+  if command -v rg >/dev/null 2>&1; then
+    rg -q --fixed-strings "$pattern" "$file"
+  else
+    grep -q -F "$pattern" "$file"
+  fi
+}
+
+if search_patterns "com\.apple\.security\.network\.(client|server)" Config Sources Packages project.yml; then
   echo "Privacy audit failed: the offline product declares a network entitlement." >&2
   exit 1
 fi
 
-if rg -n -i "firebase|sentry|amplitude|mixpanel|segment\.io|appcenter|telemetrydeck" \
+if search_patterns_icase "firebase|sentry|amplitude|mixpanel|segment\.io|appcenter|telemetrydeck" \
   Sources Packages project.yml Config 2>/dev/null; then
   echo "Privacy audit failed: a known telemetry dependency or endpoint name was found." >&2
   exit 1
 fi
 
-if rg -n "URLSession|NWConnection|CFStreamCreatePairWithSocketToHost" Sources Packages 2>/dev/null; then
+if search_patterns "URLSession|NWConnection|CFStreamCreatePairWithSocketToHost" Sources Packages 2>/dev/null; then
   echo "Privacy audit failed: direct networking code was found in an offline target." >&2
   exit 1
 fi
@@ -32,15 +72,15 @@ if [[ -n "$APP_PATH" ]]; then
   SHARED_GROUP_COUNT=0
   for AUDIT_TARGET in "${AUDIT_TARGETS[@]}"; do
     codesign -d --entitlements :- "$AUDIT_TARGET" >"$ENTITLEMENTS_FILE" 2>/dev/null || true
-    if rg "com\.apple\.security\.network\.(client|server)" "$ENTITLEMENTS_FILE"; then
+    if search_file_regex "com\.apple\.security\.network\.(client|server)" "$ENTITLEMENTS_FILE"; then
       echo "Privacy audit failed: $AUDIT_TARGET declares network access." >&2
       exit 1
     fi
-    if ! rg -q --fixed-strings "com.apple.security.app-sandbox" "$ENTITLEMENTS_FILE"; then
+    if ! search_file_fixed_quiet "com.apple.security.app-sandbox" "$ENTITLEMENTS_FILE"; then
       echo "Privacy audit failed: $AUDIT_TARGET is not sandboxed." >&2
       exit 1
     fi
-    if rg -q --fixed-strings "group.com.bigsby.FocusThread" "$ENTITLEMENTS_FILE"; then
+    if search_file_fixed_quiet "group.com.bigsby.FocusThread" "$ENTITLEMENTS_FILE"; then
       SHARED_GROUP_COUNT=$((SHARED_GROUP_COUNT + 1))
     fi
   done
