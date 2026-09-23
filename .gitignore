@@ -1,0 +1,9 @@
+.DS_Store
+.build/
+.derived/
+DerivedData/
+build/
+dist/
+*.xcarchive
+*.xcuserstate
+xcuserdata/

@@ -1,0 +1,59 @@
+#!/usr/bin/env swift
+
+import Foundation
+
+func fail(_ message: String) -> Never {
+    FileHandle.standardError.write(Data(("focusthread: \(message)\n").utf8))
+    exit(2)
+}
+
+func escaped(_ value: String) -> String {
+    var allowed = CharacterSet.urlQueryAllowed
+    allowed.remove(charactersIn: "+&=#?")
+    return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
+}
+
+let arguments = Array(CommandLine.arguments.dropFirst())
+guard let command = arguments.first else {
+    fail("use set, clear, complete, timer, display, or pulse")
+}
+
+let urlString: String
+switch command {
+case "set":
+    guard arguments.count >= 2 else { fail("set requires focus text") }
+    urlString = "focusthread://set?text=\(escaped(arguments.dropFirst().joined(separator: " ")))"
+case "clear":
+    urlString = "focusthread://clear"
+case "complete":
+    urlString = "focusthread://complete"
+case "timer":
+    if arguments.dropFirst().first == "toggle" {
+        urlString = "focusthread://timer/toggle"
+    } else {
+        guard arguments.count == 2, let minutes = Double(arguments[1]), minutes > 0, minutes <= 1_440 else {
+            fail("timer requires minutes from 0 to 1440, or 'timer toggle'")
+        }
+        urlString = "focusthread://timer/start?minutes=\(minutes)"
+    }
+case "display":
+    guard arguments.count == 2 else { fail("display requires focus, countdown, stopwatch, pulse, or ticker") }
+    urlString = "focusthread://display?mode=\(escaped(arguments[1]))"
+case "pulse":
+    guard arguments.count >= 3 else { fail("pulse requires a label and value; change is optional") }
+    var components = "focusthread://pulse/update?title=\(escaped(arguments[1]))&value=\(escaped(arguments[2]))"
+    if arguments.count >= 4 {
+        components += "&change=\(escaped(arguments[3]))"
+    }
+    urlString = components
+default:
+    fail("unknown command '\(command)'")
+}
+
+guard let url = URL(string: urlString) else { fail("could not construct the automation URL") }
+let task = Process()
+task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
+task.arguments = ["--background", url.absoluteString]
+try task.run()
+task.waitUntilExit()
+exit(task.terminationStatus)
