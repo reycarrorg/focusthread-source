@@ -11,6 +11,10 @@ FocusThread is an original, open-source macOS menu-bar focus companion. It keeps
 
 The project is inspired by the useful *interaction category* of single-focus menu-bar apps, including One Thing. It was independently written from scratch with its own name, icon, code, layouts, wording, and expanded feature set. It contains no copied third-party source or artwork and does not claim a license to either.
 
+## Development and review
+
+[PR #1 — reproducible local macOS build](https://github.com/reycarrorg/focusthread-source/pull/1) proposes checked-in project support, isolated test caches and a temporary Release build source copy. It is under review, not part of the current default-branch export. Verify the actual app, privacy boundary, timer persistence, and supported widget provisioning in the exact local candidate; no prebuilt release is implied.
+
 ## Highlights
 
 - Native menu-bar focus text with Markdown styling, width safety, full-text tooltip, prefix/suffix styling, a permanent recovery icon, and an explicit double-click/context-menu action for links.
