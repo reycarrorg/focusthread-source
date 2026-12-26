@@ -18,13 +18,16 @@ fi
 for file in "${archives[@]}"; do
   [[ -s "$incoming/$file" && -f "$incoming/$file" && ! -L "$incoming/$file" ]] || exit 1
 done
-(cd "$incoming" && shasum -a 256 "${archives[@]}" > "$manifest")
 
+manifest_tmp=""
 previous=""
 published=()
 complete=0
 cleanup() {
   trap '' HUP INT TERM
+  if [[ -n "$manifest_tmp" ]]; then
+    rm -f "$manifest_tmp" || echo "Cannot remove $manifest_tmp" >&2
+  fi
   if [[ -n "$previous" && "$complete" -eq 0 ]]; then
     for file in "${published[@]}"; do
       if [[ -f "$dist_dir/$file" ]]; then
@@ -43,6 +46,22 @@ cleanup() {
 mkdir "$dist_dir/.publish-lock" || { echo "Another publication may be in progress." >&2; exit 1; }
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
+
+# A retry can leave an ordinary manifest. Never open that path for writing.
+zmodload -F zsh/stat b:zstat
+check_manifest_target() {
+  local target="$incoming/$manifest"
+  local -a links
+  [[ ! -L "$target" ]] || return 1
+  [[ -e "$target" ]] || return 0
+  [[ -f "$target" ]] && zstat -L -A links +nlink "$target" && [[ "$links[1]" == 1 ]]
+}
+check_manifest_target || { echo "Unsafe staged manifest: $incoming/$manifest" >&2; exit 1; }
+manifest_tmp="$(mktemp "$incoming/.$manifest.XXXXXX")"
+(cd "$incoming" && shasum -a 256 "${archives[@]}" > "$manifest_tmp")
+check_manifest_target || { echo "Unsafe staged manifest: $incoming/$manifest" >&2; exit 1; }
+mv -f "$manifest_tmp" "$incoming/$manifest"
+manifest_tmp=""
 
 # Move the old manifest out first and publish the new one last.
 previous="$(mktemp -d "$dist_dir/.previous.XXXXXX")"
