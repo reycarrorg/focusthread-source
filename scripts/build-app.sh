@@ -16,9 +16,14 @@ DERIVED_STAGE="$(mktemp -d /tmp/focusthread-derived.XXXXXX)"
 PACKAGE_STAGE="$(mktemp -d /tmp/focusthread-package.XXXXXX)"
 DMG_MOUNTED=0
 DMG_MOUNT="$PACKAGE_STAGE/dmg-mount"
+DIST_DIR="$PROJECT_ROOT/dist"
+INCOMING=""
 cleanup() {
   if [[ "$DMG_MOUNTED" -eq 1 ]]; then
     hdiutil detach -quiet "$DMG_MOUNT" 2>/dev/null || true
+  fi
+  if [[ -n "$INCOMING" ]]; then
+    rm -rf "$INCOMING"
   fi
   rm -rf "$SOURCE_STAGE" "$DERIVED_STAGE" "$PACKAGE_STAGE"
 }
@@ -60,18 +65,10 @@ for required_asset in \
     exit 1
   fi
 done
-DIST_DIR="$PROJECT_ROOT/dist"
-LEGACY_DIST_APP="$DIST_DIR/FocusThread.app"
 STAGED_APP="$PACKAGE_STAGE/FocusThread.app"
 ZIP_VERIFY_DIR="$PACKAGE_STAGE/zip-verify"
 DMG_CONTENTS="$PACKAGE_STAGE/dmg-contents"
 
-mkdir -p "$DIST_DIR"
-if [[ "$LEGACY_DIST_APP" != "$PROJECT_ROOT/dist/FocusThread.app" ]]; then
-  echo "Refusing to remove an unexpected legacy distribution path." >&2
-  exit 1
-fi
-rm -rf "$LEGACY_DIST_APP"
 ditto --norsrc "$SOURCE_APP" "$STAGED_APP"
 xattr -cr "$STAGED_APP"
 
@@ -88,8 +85,6 @@ codesign --force --sign - --options runtime --entitlements Config/FocusThread.lo
 codesign --verify --deep --strict --verbose=2 "$STAGED_APP"
 "$SOURCE_STAGE/scripts/audit-privacy.sh" "$STAGED_APP"
 
-ZIP_PATH="$DIST_DIR/FocusThread-macOS.zip"
-DMG_PATH="$DIST_DIR/FocusThread.dmg"
 STAGED_ZIP="$PACKAGE_STAGE/FocusThread-macOS.zip"
 STAGED_DMG="$PACKAGE_STAGE/FocusThread.dmg"
 
@@ -107,8 +102,15 @@ if [[ "${SKIP_DMG:-0}" -ne 1 ]]; then
   hdiutil verify -quiet "$STAGED_DMG"
 fi
 
-rm -f "$DMG_PATH"
-rm -f "$ZIP_PATH"
+# Keep the last good release intact until the copied archives pass verification.
+if [[ -L "$DIST_DIR" ]]; then
+  echo "Refusing a symlinked distribution directory." >&2
+  exit 1
+fi
+mkdir -p "$DIST_DIR"
+INCOMING="$(mktemp -d "$DIST_DIR/.incoming.XXXXXX")"
+ZIP_PATH="$INCOMING/FocusThread-macOS.zip"
+DMG_PATH="$INCOMING/FocusThread.dmg"
 ditto --norsrc "$STAGED_ZIP" "$ZIP_PATH"
 if [[ "${SKIP_DMG:-0}" -ne 1 ]]; then
   ditto --norsrc "$STAGED_DMG" "$DMG_PATH"
@@ -130,10 +132,4 @@ if [[ "${SKIP_DMG:-0}" -ne 1 ]]; then
   DMG_MOUNTED=0
 fi
 
-if [[ -f "$DMG_PATH" ]]; then
-  (cd "$DIST_DIR" && shasum -a 256 "FocusThread-macOS.zip" "FocusThread.dmg" > "SHA256SUMS.txt")
-  echo "Built and post-package verified $ZIP_PATH and $DMG_PATH"
-else
-  (cd "$DIST_DIR" && shasum -a 256 "FocusThread-macOS.zip" > "SHA256SUMS.txt")
-  echo "Built and post-package verified $ZIP_PATH"
-fi
+zsh "$SOURCE_STAGE/scripts/publish-package.zsh" "$DIST_DIR" "$INCOMING"
