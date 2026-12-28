@@ -52,8 +52,10 @@ FocusThread does not fetch quotes. A Pulse can be entered manually, imported fro
 ## Requirements
 
 - macOS 14 or later.
-- The deployment target is macOS 14. The repository was built and exercised on the current Mac with Xcode 27 beta; older supported macOS releases and other Xcode versions were not runtime-tested in this handoff.
+- The original build used Xcode 27 beta. Other Xcode versions and older supported macOS releases were not runtime-tested in that handoff.
 - XcodeGen 2.46 or later to regenerate the checked-in Xcode project.
+- The scripts target Apple silicon and default to `/Applications/Xcode-beta.app`. For another Xcode installation, set `DEVELOPER_DIR` to its `Contents/Developer` directory.
+- Install `jq` for asset checks and ripgrep (`rg`) for the privacy audit.
 
 ## Install a locally built package
 
