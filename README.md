@@ -1,4 +1,24 @@
-# FocusThread
+<div align="center">
+  <h1>FocusThread</h1>
+  <p><strong>Turn one line in your Mac menu bar into a focus timer.</strong></p>
+  <p>macOS 14+ · Swift · Source distribution</p>
+  <p><a href="#first-session">First session</a> · <a href="#requirements">Requirements</a> · <a href="#build-and-verify">Build and verify</a> · <a href="#automation">Automation</a> · <a href="#repository-layout">Repository layout</a> · <a href="#license">License</a></p>
+</div>
+
+## First session
+
+Build the app with the instructions below. Once the menu-bar item appears, click to enter a short intention such as “Review the lab notes.” Start a countdown, then check that the remaining time still makes sense after sleep or relaunch.
+
+| Gesture | Result |
+| --- | --- |
+| Drag text onto the menu-bar item | Set the focus from a selection. |
+| <kbd>Shift</kbd> + click | Clear the current focus with an undo option. |
+| <kbd>Command</kbd> + click | Mark the focus complete. |
+| <kbd>Option</kbd> + click | Rotate the display. |
+
+For a first build, check local timer persistence before adding widgets. The widget and Share targets need a working App Group. Keep results for those targets separate from a local app launch. [Build reproducibility](https://github.com/reycarrorg/focusthread-source/pull/1) and [package recovery](https://github.com/reycarrorg/focusthread-source/pull/3) have separate review histories.
+
+### Export provenance
 
 This public repository is a clean source export from the FocusThread tree at
 local commit `920e357`. It does not include private repository history or a
